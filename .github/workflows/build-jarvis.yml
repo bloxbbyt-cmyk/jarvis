@@ -1,0 +1,32 @@
+name: Build Jarvis APK
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Settings (change the hours here)
+        run: |
+          cd app/src/main/assets
+          sed -e 's/"wakeFromHour": *[0-9]*/"wakeFromHour": 7/' \
+              -e 's/"morningEndHour": *[0-9]*/"morningEndHour": 9/' \
+              -e 's/"eveningFromHour": *[0-9]*/"eveningFromHour": 21/' \
+              -e 's/"currency": *"[^"]*"/"currency": "₹"/' \
+              config.example.json > config.json
+          cat config.json
+      - name: Install Android SDK parts
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Test and build
+        run: ./gradlew test assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
